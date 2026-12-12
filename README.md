@@ -263,5 +263,5 @@ notice too.
 
 Apache-2.0 (LICENSE).
 
-[kal]: https://github.com/mcpplibs/openkal
-[plat]: https://github.com/mcpplibs/openkal-platform
+[kal]: https://github.com/openkal-org/openkal
+[plat]: https://github.com/openkal-org/openkal-platform

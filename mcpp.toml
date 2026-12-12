@@ -13,7 +13,7 @@ description = "An implementation of openkal on DOS through DPMI (technical exper
 license     = "Apache-2.0"
 provides    = ["mcpp:kernel-abi=openkal"]
 authors     = ["mcpplibs"]
-repo        = "https://github.com/mcpplibs/openkal-dos"
+repo        = "https://github.com/openkal-org/openkal-dos"
 
 # The interfaces DOS has a counterpart for; `openkal.process' is EXEC, a started program run to its
 # end before the start returns (0.3.0, openkal clause 7.19). Absent (openkal clause 6.2): contexts,
@@ -25,7 +25,7 @@ provides-interfaces = ["openkal.abort", "openkal.env", "openkal.exec", "openkal.
 
 [dependencies]
 # openkal 0.27, the converged surface (clause 8: every patch release of the minor version).
-openkal = { git = "https://github.com/mcpplibs/openkal.git", branch = "eco/converge" }   # "^0.27.0" once released
+openkal = { git = "https://github.com/openkal-org/openkal.git", branch = "eco/converge" }   # "^0.27.0" once released
 
 # With no C library this package runs the initialisers and calls `main'; `standalone' is the
 # arrangement beneath a C library written above openkal (openkal-musl names it so on
