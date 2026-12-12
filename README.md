@@ -16,7 +16,7 @@ this implementation beneath them, so a DOS program is written in C++23 with
 
 ```toml
 [target.i686-dos-musl]
-platform = "openkal-platform@0.32.0"
+platform = "openkal-platform@0.33.0"
 runner   = { enabled = true }   # the platform states the machine runner off until a project enables it
 ```
 
@@ -32,10 +32,13 @@ frame, reads `PATH` and returns 7.
 ## What 0.4.0 changes (openkal 0.27)
 
 openkal 0.27 converges the surface (its `docs/model.md` is the model, `docs/migration/0.27.md` the
-names), and this implementation follows it; nothing behaves differently. `src/general.cpp` holds the
+names), and this implementation follows it: what it provided behaves as before under the new names, and what is
+new is stated here. `src/general.cpp` holds the
 general operations: `kal_close` and `kal_stream_of` dispatch on a handle's kind, `kal_props` on an
 interface's position, to the unit that implements each. What 0.26.3 added to `openkal.process` and this
-implementation does not claim --- the terminal's foreground --- is refused with `kal_err_not_supported`.
+implementation does not claim --- the terminal's foreground --- is refused with `kal_err_not_supported`. A file with no name (`KAL_OPEN_ANONYMOUS`) is a unique temporary file (int 21h, 5Ah) in the
+directory the caller holds, removed when its handle is released: this system has no memory a handle reaches
+without a name, and runs one program at a time.
 
 ## The program
 
