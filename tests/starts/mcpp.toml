@@ -10,5 +10,5 @@ kind = "bin"
 main = "src/main.c"
 
 [target.i686-dos-musl]
-platform = { name = "openkal-platform", git = "https://github.com/openkal-org/openkal-platform.git", branch = "eco/converge" }   # "openkal-platform@0.33.0" once released
+platform = "openkal-platform@0.33.0"
 runner   = { enabled = true }
