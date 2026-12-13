@@ -20,6 +20,7 @@
 #include <openkal/stream.h>
 
 #include "dos.h"
+#include "general.h"
 
 namespace {
 
@@ -49,6 +50,8 @@ int g_preopens = -1;
 int g_preopen_slot[kDirs];
 bool g_append[256];
 bool g_writable[256];
+// The name of a file with no name (clause 7.23) behind a handle, removed when the handle is released.
+char g_temp[256][kPath];
 
 u32 length(const char* s) { u32 n = 0; while (s[n]) ++n; return n; }
 
@@ -293,6 +296,39 @@ int kal_fs_open_dir(kal_dir base, const char* name, kal_uintptr len, kal_dir* ou
 
 int kal_fs_open(kal_dir base, const char* name, kal_uintptr len, kal_uintptr flags, kal_file* out) {
     if (!out) return kal_err_invalid;
+    // A FILE WITH NO NAME (openkal 0.27, clause 7.23). This system has no memory a handle reaches
+    // without a name, and runs one program at a time: the file is a unique temporary file (int 21h,
+    // 5Ah) in the directory the caller holds, removed when its handle is released.
+    if (flags & KAL_OPEN_ANONYMOUS) {
+        if (len != 0 || (flags & ~(KAL_OPEN_ANONYMOUS | KAL_OPEN_READ | KAL_OPEN_WRITE))) return kal_err_invalid;
+        const directory* d = dir_of(base);
+        if (!d) return kal_err_invalid;
+        char path[kPath];
+        u32 o = length(d->path);
+        if (o + 16 >= kPath) return kal_err_invalid;
+        copy(path, d->path, o);
+        if (o && path[o - 1] != '\\') path[o++] = '\\';
+        path[o] = 0;
+        put_name(path, 0);
+        rm_regs r{};
+        r.eax = 0x5a00; r.ecx = 0; r.edx = 0;
+        if (!dos(r)) return error_of(r);
+        const u16 handle = static_cast<u16>(r.eax & 0xffff);
+        if (handle >= 256) {
+            rm_regs c{};
+            c.eax = 0x3e00; c.ebx = handle;
+            dos(c);
+            return kal_err_no_memory;
+        }
+        const char* made = reinterpret_cast<const char*>(transfer());
+        const u32 n = length(made);
+        if (n >= kPath) return kal_err_invalid;
+        copy(g_temp[handle], made, n + 1);
+        g_append[handle] = false;
+        g_writable[handle] = true;
+        out->h = static_cast<kal_uintptr>(handle);
+        return kal_ok;
+    }
     if (flags & ~(KAL_OPEN_READ | KAL_OPEN_WRITE | KAL_OPEN_CREATE | KAL_OPEN_EXCLUSIVE
                   | KAL_OPEN_TRUNCATE | KAL_OPEN_APPEND))
         return kal_err_invalid;
@@ -343,7 +379,7 @@ int kal_fs_open(kal_dir base, const char* name, kal_uintptr len, kal_uintptr fla
     return kal_ok;
 }
 
-void kal_fs_close_dir(kal_dir d) {
+void okdos_fs_close_dir(kal_dir d) {
     if (directory* p = dir_of(d)) {
         for (int i = 0; i < g_preopens; ++i)
             if (g_preopen_slot[i] == static_cast<int>(d.h - 1)) return;   // supplied: kept
@@ -352,16 +388,23 @@ void kal_fs_close_dir(kal_dir d) {
     }
 }
 
-void kal_fs_close_file(kal_file f) {
+void okdos_fs_close_file(kal_file f) {
     if (f.h < 5 || f.h >= 256) return;
     rm_regs r{};
     r.eax = 0x3e00; r.ebx = static_cast<u32>(f.h);
     dos(r);
     g_append[f.h] = false;
     g_writable[f.h] = false;
+    if (g_temp[f.h][0]) {
+        put_name(g_temp[f.h], 0);
+        rm_regs del{};
+        del.eax = 0x4100; del.edx = 0;
+        dos(del);
+        g_temp[f.h][0] = 0;
+    }
 }
 
-kal_stream kal_fs_stream(kal_file f) { return kal_stream{f.h}; }
+kal_stream okdos_fs_stream(kal_file f) { return kal_stream{f.h}; }
 
 int kal_fs_seek(kal_file f, kal_i64 offset, int whence, kal_u64* result) {
     if (whence < 0 || whence > 2 || f.h < 5) return kal_err_invalid;
@@ -528,7 +571,7 @@ int kal_fs_set_modified_at(kal_dir base, const char* name, kal_uintptr len, kal_
     kal_file f{};
     if (int e = kal_fs_open(base, name, len, KAL_OPEN_READ, &f)) return e;
     const int r = kal_fs_set_modified(f, modified_ns);
-    kal_fs_close_file(f);
+    okdos_fs_close_file(f);
     return r;
 }
 
